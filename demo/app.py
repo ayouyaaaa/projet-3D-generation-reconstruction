@@ -57,12 +57,20 @@ def generate(name, seed_a, seed_b, mix):
 @torch.no_grad()
 def visit(name, angle, height, distance):
     g = load_gs(name)
+    backend = "gsplat" if DEVICE == "cuda" else "torch"
+    cams = SCENES[name].parent / "cameras.npz"
+    if cams.exists():                       # vraies photos : on suit le trajet de l'appareil
+        with np.load(cams) as c:
+            i = min(int(angle / 360 * len(c["views"])), len(c["views"]) - 1)
+            view, K, (H, W) = torch.tensor(c["views"][i]), torch.tensor(c["K"][i]), c["size"] * 2
+        K[:2] *= 2
+        im = render_image(g, view.to(DEVICE), K.to(DEVICE), int(H), int(W), backend)
+        return (im.cpu().numpy() * 255).astype(np.uint8), f"{len(g['means'])} gaussiennes (caméra {i + 1}, trajet réel)"
     a, h = math.radians(angle), math.radians(height)
     eye = (distance * math.cos(h) * math.cos(a), distance * math.cos(h) * math.sin(a), distance * math.sin(h))
     size = 384
-    backend = "gsplat" if DEVICE == "cuda" else "torch"
     im = render_image(g, look_at(eye).to(DEVICE), intrinsics(size).to(DEVICE), size, size, backend)
-    return (im.numpy() * 255).astype(np.uint8), f"{len(g['means'])} gaussiennes"
+    return (im.cpu().numpy() * 255).astype(np.uint8), f"{len(g['means'])} gaussiennes"
 
 
 def build():
