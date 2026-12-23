@@ -1,0 +1,87 @@
+{
+  "device": "mps",
+  "backend": "torch",
+  "image": [
+    128,
+    128
+  ],
+  "vues_train": 52,
+  "vues_test": 8,
+  "iterations": 3000,
+  "secondes": 130.3,
+  "vram_max_go": null,
+  "resultats": [
+    {
+      "gardé": 1.0,
+      "quantifié": false,
+      "gaussiennes": 4000,
+      "taille_ko": 218.8,
+      "PSNR": 31.37633228302002,
+      "SSIM": 0.9703347980976105,
+      "fps": 10.1
+    },
+    {
+      "gardé": 1.0,
+      "quantifié": true,
+      "gaussiennes": 4000,
+      "taille_ko": 66.5,
+      "PSNR": 31.364630460739136,
+      "SSIM": 0.970132976770401,
+      "fps": 10.1
+    },
+    {
+      "gardé": 0.5,
+      "quantifié": false,
+      "gaussiennes": 2000,
+      "taille_ko": 109.4,
+      "PSNR": 28.02541208267212,
+      "SSIM": 0.9339936077594757,
+      "fps": 19.5
+    },
+    {
+      "gardé": 0.5,
+      "quantifié": true,
+      "gaussiennes": 2000,
+      "taille_ko": 33.3,
+      "PSNR": 28.014997959136963,
+      "SSIM": 0.9338896945118904,
+      "fps": 19.6
+    },
+    {
+      "gardé": 0.25,
+      "quantifié": false,
+      "gaussiennes": 1000,
+      "taille_ko": 54.7,
+      "PSNR": 25.674265384674072,
+      "SSIM": 0.8732331991195679,
+      "fps": 34.7
+    },
+    {
+      "gardé": 0.25,
+      "quantifié": true,
+      "gaussiennes": 1000,
+      "taille_ko": 16.7,
+      "PSNR": 25.66658592224121,
+      "SSIM": 0.873010016977787,
+      "fps": 35.1
+    },
+    {
+      "gardé": 0.1,
+      "quantifié": false,
+      "gaussiennes": 400,
+      "taille_ko": 21.9,
+      "PSNR": 21.927989721298218,
+      "SSIM": 0.7513775527477264,
+      "fps": 67.7
+    },
+    {
+      "gardé": 0.1,
+      "quantifié": true,
+      "gaussiennes": 400,
+      "taille_ko": 6.8,
+      "PSNR": 21.929138898849487,
+      "SSIM": 0.7513997778296471,
+      "fps": 69.0
+    }
+  ]
+}

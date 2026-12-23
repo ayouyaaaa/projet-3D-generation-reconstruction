@@ -1,0 +1,13 @@
+# Gaussian Splatting
+size: 128             # côté des images (backend torch)
+n_init: 1500
+max_gaussians: 4000
+iterations: 3000
+crop: 64              # fenêtre aléatoire utilisée à chaque itération
+densify_every: 300
+densify_until: 2000
+lambda_ssim: 0.2
+test_every: 8         # une vue sur 8 gardée pour le test
+keep_fractions: [1.0, 0.5, 0.25, 0.1]
+finetune_iterations: 400
+seed: 0

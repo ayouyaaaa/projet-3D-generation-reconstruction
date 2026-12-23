@@ -1,0 +1,11 @@
+# Expérience VAE : effet de beta, moyenné sur plusieurs graines
+data: data/processed/modelnet3.npz
+latent: 128
+n_points: 1024
+batch_size: 32
+lr: 0.001
+epochs: 150
+warmup: 30            # montée progressive de beta (KL annealing)
+betas: [0.00001, 0.0001, 0.001]
+seeds: [0, 1, 2]
+n_gen: 300            # autant de formes générées que d'objets de test

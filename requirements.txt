@@ -1,8 +1,19 @@
 torch
 numpy
+scipy
 matplotlib
+pandas
 trimesh
-open3d
+scikit-learn
 plotly
 gradio
 tqdm
+pyyaml
+pillow
+pillow-heif
+imageio
+imageio-ffmpeg
+pycolmap
+pytest
+# gsplat : seulement avec un GPU NVIDIA (installé par le notebook 04 sur Colab)
+certifi
