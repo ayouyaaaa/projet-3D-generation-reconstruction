@@ -49,3 +49,20 @@ def test_quantize_roundtrip():
     assert size_kb(q) < 0.4 * size_kb(g)
     assert (dequantize(q)["means"] - g["means"]).abs().max() < 1e-4
     assert len(prune(g, 0.25)["means"]) == 25
+
+
+def test_upright_keeps_projection():
+    """Redresser la scène ne change pas les images, et place les caméras au-dessus du sol."""
+    import numpy as np
+    from src.colmap import upright
+    from src.scene import orbit
+    V = orbit(12).double().numpy()
+    Q = np.linalg.qr(np.random.default_rng(0).normal(size=(3, 3)))[0]
+    Q *= np.sign(np.linalg.det(Q))
+    R = V[:, :3, :3] @ Q.T                                  # même scène, orientation quelconque
+    W = upright(R)
+    assert np.isclose(np.linalg.det(W), 1)
+    p = np.random.default_rng(1).normal(size=(5, 3)) @ Q.T
+    assert np.allclose((p @ W.T) @ (R @ W.T).transpose(0, 2, 1), p @ R.transpose(0, 2, 1))
+    centers = -((R @ W.T).transpose(0, 2, 1) @ V[:, :3, 3:])[..., 0]
+    assert (centers[:, 2] > 0.5).all()

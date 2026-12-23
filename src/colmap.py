@@ -50,8 +50,17 @@ def run_colmap(image_dir, work_dir):
     return work / "dense"
 
 
+def upright(R):
+    """Rotation qui amène sur +z la direction « haut » moyenne des caméras (COLMAP oriente la scène au hasard)."""
+    up = -R[:, 1].mean(0)
+    up /= np.linalg.norm(up)
+    x = np.cross(up, np.eye(3)[np.abs(up).argmin()])
+    x /= np.linalg.norm(x)
+    return np.stack([x, np.cross(up, x), up])
+
+
 def export_scene(dense_dir, out, max_side=None):
-    """Écrit images, caméras et points dans un seul fichier .npz. Recentre la scène et met les caméras à une distance moyenne de 3."""
+    """Écrit images, caméras et points dans un seul fichier .npz. Recentre et redresse la scène, et met les caméras à une distance moyenne de 3."""
     import pycolmap
     dense = Path(dense_dir)
     rec = pycolmap.Reconstruction(dense / "sparse")
@@ -79,6 +88,9 @@ def export_scene(dense_dir, out, max_side=None):
     scale = 3.0 / np.linalg.norm(centers - mid, axis=1).mean()
     views[:, :3, 3] = scale * (views[:, :3, 3] + views[:, :3, :3] @ mid)
     pts = (pts - mid) * scale
+    W = upright(views[:, :3, :3])
+    views[:, :3, :3] = views[:, :3, :3] @ W.T
+    pts = pts @ W.T
     keep = np.linalg.norm(pts, axis=1) < 6                          # points aberrants
     np.savez_compressed(out, images=(np.stack(images) * 255).round().astype(np.uint8),
                         views=views.astype(np.float32), K=np.stack(Ks).astype(np.float32),
