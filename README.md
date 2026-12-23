@@ -11,6 +11,8 @@ Projet 6 d'IA générative visuelle, en deux parties :
 
 > **Photographies.** Elles viennent du jeu public CO3Dv2 (Reizenstein et al., ICCV 2021) et n'ont pas été prises pour ce projet.
 
+Rapport : [PDF](report/rapport.pdf) · Présentation : [PDF](report/presentation.pdf)
+
 ## Résultats principaux
 
 **Génération** (moyenne sur 3 graines, gaussienne ajustée) :
@@ -90,4 +92,4 @@ La scène compressée est fournie, donc la visite 3D fonctionne tout de suite.
 
 ## Auteur
 
-Aya Benzine. Une partie du code et de la rédaction a été réalisée avec l'aide de Claude (voir les commits).
+Aya Benzine et Kourdi Hasnae. Une partie du code et de la rédaction a été réalisée avec l'aide de Claude (voir les commits).

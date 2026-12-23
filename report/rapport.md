@@ -4,7 +4,7 @@
 
 Projet 6 · IA générative visuelle
 
-Aya Benzine
+Aya Benzine et Kourdi Hasnae
 
 </div>
 
