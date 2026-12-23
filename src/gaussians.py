@@ -12,6 +12,7 @@ import torch.nn.functional as F
 
 from .metrics import psnr, ssim
 
+NEAR = 0.3        # rien n'est dessiné à moins de 0,3 de la caméra (la scène est à une distance d'environ 3)
 KEYS = ("means", "scales", "quats", "opacities", "colors")
 
 
@@ -47,8 +48,8 @@ def render_torch(g, view, K, H, W, bg=1.0, x0=0, y0=0):
     pc = g["means"] @ R.T + t
     order = pc[:, 2].detach().argsort()                      # du plus proche au plus loin
     x, y, z = pc[order].unbind(-1)
-    front = z.detach() > 0.05                                # devant la caméra
-    z = z.clamp_min(0.05)
+    front = z.detach() > NEAR                                # devant la caméra
+    z = z.clamp_min(NEAR)
     fx, fy = K[0, 0], K[1, 1]
     u, v = fx * x / z + K[0, 2] - x0, fy * y / z + K[1, 2] - y0
     # covariance 3D -> 2D : Sigma' = J R Sigma R^T J^T
@@ -83,7 +84,7 @@ def render_gsplat(g, view, K, H, W, bg=1.0, x0=0, y0=0):
     K[1, 2] -= y0
     img, alpha, _ = rasterization(
         g["means"], F.normalize(g["quats"], dim=-1), g["scales"].exp(), torch.sigmoid(g["opacities"]),
-        torch.sigmoid(g["colors"]), view[None], K[None], W, H)
+        torch.sigmoid(g["colors"]), view[None], K[None], W, H, near_plane=NEAR)
     return img[0] + bg * (1 - alpha[0])
 
 
@@ -91,11 +92,12 @@ RENDERERS = {"torch": render_torch, "gsplat": render_gsplat}
 
 
 @torch.no_grad()
-def render_image(g, view, K, H, W, backend="torch", strip=48):
-    """Image complète pour l'affichage. Le moteur "torch" la calcule par bandes pour limiter la mémoire."""
+def render_image(g, view, K, H, W, backend="torch"):
+    """Image complète, sans gradient. Le moteur "torch" la calcule par bandes si elle est trop lourde."""
     if backend == "gsplat":
-        return render_gsplat(g, view, K, H, W).clamp(0, 1).cpu()
-    parts = [render_torch(g, view, K, min(strip, H - y), W, y0=y).cpu() for y in range(0, H, strip)]
+        return render_gsplat(g, view, K, H, W).clamp(0, 1)
+    strip = max(8, 128 * 128 * 4000 // (W * max(512, len(g["means"]))))
+    parts = [render_torch(g, view, K, min(strip, H - y), W, y0=y) for y in range(0, H, strip)]
     return torch.cat(parts).clamp(0, 1)
 
 
@@ -108,7 +110,8 @@ def _densify(g, grad, max_n, extent, min_opacity=0.02):
     """Supprime les gaussiennes transparentes ou géantes, duplique celles au plus fort gradient."""
     g = {k: v.detach() for k, v in g.items()}
     size = g["scales"].exp().max(1)[0]
-    keep = (torch.sigmoid(g["opacities"]) > min_opacity) & (size < 0.5 * extent)
+    dist = g["means"].norm(dim=1).clamp_min(extent)          # l'arrière-plan lointain peut être plus gros
+    keep = (torch.sigmoid(g["opacities"]) > min_opacity) & (size < 0.5 * dist)
     g, grad = {k: v[keep] for k, v in g.items()}, grad[keep]
     n = min(max_n - len(grad), len(grad) // 3)
     if n > 0:
@@ -154,6 +157,13 @@ def fit(g, data, train_ids, cfg, device, backend="torch", iterations=None, densi
             g = {k: v.requires_grad_() for k, v in _densify(g, acc, cfg["max_gaussians"], extent).items()}
             opt = _optimizer(g, extent)
             acc = torch.zeros(len(g["means"]), device=device)
+        if cfg.get("clean_floaters") and it % cfg["densify_every"] == 0:
+            # photos réelles : enlève les taches qui flottent devant une caméra et voilent l'image
+            with torch.no_grad():
+                d = torch.cdist(g["means"], centers).min(1)[0]
+                keep = (d > 0.8) & (g["scales"].exp().max(1)[0] < 0.3 * d)
+            g = {k: v.detach()[keep].requires_grad_() for k, v in g.items()}
+            opt, acc = _optimizer(g, extent), acc[keep]
         if log and (it % 500 == 0 or it == iterations):
             log(f"itération {it:5d} | perte {loss.item():.4f} | {len(g['means'])} gaussiennes")
     return {k: v.detach() for k, v in g.items()}
@@ -164,7 +174,7 @@ def evaluate(g, data, ids, device, backend="torch"):
     H, W = data["images"].shape[1:3]
     p, s = [], []
     for i in ids:
-        img = RENDERERS[backend](g, data["views"][i].to(device), data["K"][i].to(device), H, W).clamp(0, 1)
+        img = render_image(g, data["views"][i].to(device), data["K"][i].to(device), H, W, backend)
         gt = data["images"][i].to(device)
         p.append(psnr(img, gt))
         s.append(ssim(img, gt).item())

@@ -5,7 +5,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from .gaussians import KEYS, RENDERERS
+from .gaussians import KEYS, render_image
 
 BITS = {"means": 16, "scales": 8, "quats": 8, "opacities": 8, "colors": 8}
 
@@ -55,15 +55,15 @@ def _sync(device):
 def measure_fps(g, data, ids, device, backend="torch", repeats=30):
     """Images par seconde, sur le temps médian (après une vue d'échauffement par caméra)."""
     H, W = data["images"].shape[1:3]
-    render, times = RENDERERS[backend], []
+    times = []
     cams = [(data["views"][i].to(device), data["K"][i].to(device)) for i in ids]
     for v, K in cams:
-        render(g, v, K, H, W)
+        render_image(g, v, K, H, W, backend)
     for r in range(repeats):
         v, K = cams[r % len(cams)]
         _sync(device)
         t = time.perf_counter()
-        render(g, v, K, H, W)
+        render_image(g, v, K, H, W, backend)
         _sync(device)
         times.append(time.perf_counter() - t)
     return 1 / float(np.median(times))

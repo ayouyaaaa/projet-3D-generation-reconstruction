@@ -22,7 +22,13 @@
 - 60 vues d'un cube, d'une sphère et d'un cylindre texturés, calculées par `src/scene.py`. Aucun téléchargement.
 - Une vue sur 8 est gardée pour le test (8 vues), les 52 autres servent à l'entraînement.
 
-## Photographies de l'équipe (partie reconstruction) : à réaliser
+## Photographies réelles : CO3Dv2
+- Source : Reizenstein et al., « Common Objects in 3D », ICCV 2021, https://github.com/facebookresearch/co3d
+- Séquence `hydrant/411_56064_108483` du sous-ensemble « single-sequence » : 80 images sur 202.
+- **Ces photos n'ont pas été prises par l'équipe.** Elles ne sont pas stockées dans Git, sauf quelques vignettes de résultats.
+- Reproduire : `python data/download_co3d.py` (environ 10 Mo).
+
+## Utiliser ses propres photographies
 Déposer 50 à 100 photos dans `data/raw/photos/` (dossier ignoré par Git), puis lancer le notebook 04.
 - Un seul objet immobile, mat et texturé ; pas de verre, de métal brillant ni de personne dans le champ.
 - Trois tours complets, à trois hauteurs ; environ 70 % de recouvrement entre deux photos voisines.

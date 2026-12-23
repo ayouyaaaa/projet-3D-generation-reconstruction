@@ -91,7 +91,7 @@ def export_scene(dense_dir, out, max_side=None):
     W = upright(views[:, :3, :3])
     views[:, :3, :3] = views[:, :3, :3] @ W.T
     pts = pts @ W.T
-    keep = np.linalg.norm(pts, axis=1) < 6                          # points aberrants
+    keep = np.linalg.norm(pts, axis=1) < 40                         # points aberrants
     np.savez_compressed(out, images=(np.stack(images) * 255).round().astype(np.uint8),
                         views=views.astype(np.float32), K=np.stack(Ks).astype(np.float32),
                         points=pts[keep].astype(np.float32), colors=col[keep].astype(np.float32))

@@ -52,14 +52,21 @@ def camera_path(data, n):
 
 
 @torch.no_grad()
-def save_video(g, data, path, device, backend, n=90, scale=1):
+def save_video(g, data, path, device, backend, n=90, scale=1, real_path=False):
+    """real_path : suit les caméras des photos au lieu d'un cercle, pour rester là où la scène a été vue."""
     import imageio
     H, W = (s * scale // 2 * 2 for s in data["images"].shape[1:3])
     K = data["K"][0].clone()
     K[:2] *= scale
-    frames = [(render_image(g, v.to(device), K.to(device), H, W, backend).numpy() * 255).astype(np.uint8)
-              for v in camera_path(data, n)]
-    imageio.mimsave(path, frames, fps=30, macro_block_size=2)
+    frames = [(render_image(g, v.to(device), K.to(device), H, W, backend).cpu().numpy() * 255).astype(np.uint8)
+              for v in (data["views"] if real_path else camera_path(data, n))]
+    imageio.mimsave(path, frames, fps=12 if real_path else 30, macro_block_size=2)
+
+
+def save_cameras(data, out):
+    """Caméras des photos, pour que la démo suive le même trajet."""
+    np.savez(f"{out}/cameras.npz", views=data["views"].numpy(), K=data["K"].numpy(),
+             size=np.array(data["images"].shape[1:3]))
 
 
 def main():
@@ -70,10 +77,12 @@ def main():
     p.add_argument("--backend", default="torch", choices=list(RENDERERS))
     p.add_argument("--iterations", type=int)
     p.add_argument("--max-gaussians", type=int)
+    p.add_argument("--clean-floaters", action="store_true", help="conseillé pour de vraies photos")
     a = p.parse_args()
     cfg = yaml.safe_load(open(a.config))
     cfg["iterations"] = a.iterations or cfg["iterations"]
     cfg["max_gaussians"] = a.max_gaussians or cfg["max_gaussians"]
+    cfg["clean_floaters"] = a.clean_floaters
     matplotlib.use("Agg")
     os.makedirs(a.out, exist_ok=True)
     device = get_device()
@@ -118,22 +127,24 @@ def main():
                "resultats": rows}, open(f"{a.out}/metrics.json", "w"), indent=2, ensure_ascii=False)
 
     cols = ["photo"] + cfg["keep_fractions"]
-    fig, ax = plt.subplots(3, len(cols), figsize=(2.6 * len(cols), 8))
+    fig, ax = plt.subplots(3, len(cols), figsize=(2.6 * len(cols), 8 * max(1, H / W)))
     for r, i in enumerate(test_ids[1:4]):
         for c, k in enumerate(cols):
             if k == "photo":
                 im = data["images"][i]
             else:
-                with torch.no_grad():
-                    im = RENDERERS[a.backend](models[k], data["views"][i].to(device), data["K"][i].to(device),
-                                              H, W).clamp(0, 1).cpu()
+                im = render_image(models[k], data["views"][i].to(device), data["K"][i].to(device),
+                                  H, W, a.backend).cpu()
             ax[r, c].imshow(im)
             ax[r, c].axis("off")
             if r == 0:
                 ax[r, c].set_title("vue de test" if k == "photo" else f"{k:.0%} des gaussiennes")
     plt.tight_layout()
     plt.savefig(f"{a.out}/comparaison.png", dpi=120)
-    save_video(full, data, f"{a.out}/orbite.mp4", device, a.backend, scale=1 if H > 400 else 3)
+    save_video(full, data, f"{a.out}/orbite.mp4", device, a.backend, scale=max(1, 400 // max(H, W)),
+               real_path=a.clean_floaters)
+    if a.clean_floaters:
+        save_cameras(data, a.out)
 
 
 if __name__ == "__main__":
