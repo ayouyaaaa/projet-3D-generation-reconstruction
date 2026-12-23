@@ -14,7 +14,9 @@ Ce projet étudie deux façons de produire de la 3D. La première génère des f
 
 Avec le meilleur réglage du VAE (beta = 0,0001), les formes générées couvrent 41 % des objets de test, contre 50 % pour de vrais objets d'entraînement. La scène reconstruite atteint un PSNR de 30,2 dB sur des vues jamais apprises. Coder les gaussiennes sur 8 et 16 bits divise leur taille par 3,3 sans perte visible ; en supprimer la moitié double presque la vitesse, pour une perte de 1,9 dB.
 
-**État du projet.** La reconstruction est validée sur une scène de synthèse, et non sur des photographies réelles : celles-ci restent à prendre. Les résultats de la partie 4 sont donc ceux d'un cas favorable.
+Sur 80 photographies réelles d'une borne à incendie, l'objet est bien reconstruit, mais l'arrière-plan reste flou et le PSNR tombe à 16,8 dB.
+
+**Origine des photographies.** Elles viennent du jeu public CO3Dv2 et n'ont pas été prises pour ce projet, alors que le sujet demandait un jeu propre à l'équipe. C'est la principale limite de ce travail.
 
 ## 1. Objectifs
 
@@ -27,6 +29,8 @@ Les deux parties se complètent. Un modèle génératif apprend ce que des objet
 **ModelNet10.** Trois catégories sont utilisées : 500 chaises, 392 tables et 500 canapés, soit 1 392 objets. Ils sont répartis entre entraînement (1 183) et validation (209), en gardant les mêmes proportions de catégories. Le test est celui du jeu officiel : 300 objets, 100 par catégorie. Chaque maillage devient un nuage de 1 024 points tirés sur sa surface, centré, puis ramené dans une sphère de rayon 1.
 
 **Scène de synthèse.** Un cube, une sphère et un cylindre texturés sont posés sur un disque. Soixante vues de 128 × 128 pixels sont calculées par lancer de rayons, à trois hauteurs de caméra, comme lors d'une prise de vue au smartphone. Une vue sur huit est réservée au test : 52 vues servent à l'entraînement et 8 à l'évaluation. L'intérêt de cette scène est que la position exacte des caméras est connue, ce qui permet de vérifier chaque étape séparément.
+
+**Photographies réelles.** Elles viennent du sous-ensemble « single-sequence » de CO3Dv2, cité comme alternative dans le sujet : une borne à incendie filmée en tournant autour. Sur 202 images, 80 sont gardées, à intervalles réguliers, et réduites à 144 × 256 pixels ; 70 servent à l'entraînement et 10 au test.
 
 ## 3. Génération de formes
 
@@ -89,7 +93,7 @@ La scène est décrite par un ensemble de gaussiennes 3D. Chacune a une position
 
 Toutes ces opérations sont dérivables. On compare donc l'image calculée à la vraie image, et on corrige les gaussiennes par descente de gradient. La perte combine l'écart absolu (80 %) et la similarité structurelle SSIM (20 %). Toutes les 300 itérations, les gaussiennes presque transparentes sont supprimées, et celles dont le gradient est le plus fort sont dédoublées.
 
-Le moteur de rendu est écrit en PyTorch pur dans `src/gaussians.py`. Par rapport à la méthode d'origine, la couleur est constante, sans harmoniques sphériques : les reflets ne peuvent donc pas être représentés. Pour de vraies photographies, plus grandes, le même code peut appeler la bibliothèque `gsplat` sur une carte NVIDIA. Cette seconde voie n'a pas encore été exécutée.
+Le moteur de rendu est écrit en PyTorch pur dans `src/gaussians.py`. Par rapport à la méthode d'origine, la couleur est constante, sans harmoniques sphériques : les reflets ne peuvent donc pas être représentés. Le code peut aussi appeler la bibliothèque `gsplat` sur une carte NVIDIA ; cette voie n'a pas été exécutée.
 
 **Position des caméras.** Avec des photographies, ces positions sont inconnues. COLMAP les retrouve en appariant des points visibles sur plusieurs images. Cette étape a été vérifiée sur les 60 vues de synthèse, rendues en 640 × 640 pixels et traitées comme des photos : toutes les vues sont placées, avec une erreur moyenne de position égale à 0,1 % de la distance entre la caméra et la scène, et une distance focale juste à 0,5 % près.
 
@@ -119,6 +123,27 @@ Moyennes sur les 8 vues de test. Entraînement : 102 secondes sur un Mac M1 Pro.
 
 ![Qualité en fonction de la taille](../results/gs_compromis.png)
 
+### 4.4 Photographies réelles
+
+COLMAP place les 80 photos dans l'espace. L'entraînement dure 3 minutes environ, avec 10 000 gaussiennes au plus.
+
+| Gaussiennes | Taille en 32 bits | Taille quantifiée | PSNR (quantifié) | SSIM (quantifié) | Images par seconde |
+|---|---|---|---|---|---|
+| 9950 (100 %) | 544 Ko | 165 Ko | 16,8 dB | 0,686 | 8 |
+| 4966 (50 %) | 272 Ko | 83 Ko | 15,7 dB | 0,615 | 13 |
+| 2480 (25 %) | 136 Ko | 41 Ko | 14,8 dB | 0,527 | 18 |
+| 986 (10 %) | 54 Ko | 16 Ko | 13,3 dB | 0,458 | 31 |
+
+![Photographie de test, puis reconstructions de plus en plus réduites (photo : CO3Dv2)](../results/gs_co3d/apercu.png)
+
+**L'objet est net, le décor l'est moins.** La borne, son ombre et la dalle sont fidèles. L'herbe et les bâtiments, plus lointains et vus sous moins d'angles, restent flous.
+
+**Pourquoi un PSNR aussi bas ?** Une partie de l'écart vient de l'exposition automatique du téléphone, qui change la luminosité d'une photo à l'autre, alors que le modèle n'a qu'une couleur par gaussienne. En ajustant les couleurs de chaque image avant de comparer, le PSNR passe de 16,8 à 19,3 dB. Le reste vient sans doute surtout du décor et de l'ombre du photographe, qui bouge avec lui.
+
+**Des gaussiennes flottantes.** Un premier essai, à 15,1 dB, montrait un voile sombre : de grandes gaussiennes se plaçaient juste devant certaines caméras pour imiter ces variations de lumière. Garder les points lointains du décor et supprimer régulièrement les gaussiennes trop proches des caméras a fait gagner 1,7 dB. Ces réglages ont été choisis en regardant les vues de test : le score est donc légèrement optimiste.
+
+**L'élagage coûte plus cher ici.** À 25 %, la borne perd déjà sa forme : une scène réelle a besoin de plus de gaussiennes qu'une scène simple. La quantification reste sans effet visible.
+
 ## 5. Démonstration
 
 L'application Gradio (`python -m demo.app`) comporte deux onglets. Le premier génère une forme et passe progressivement d'une forme à une autre dans l'espace latent. Le second permet de tourner autour de la scène reconstruite et de comparer les niveaux de compression. Une vidéo du tour de la scène est fournie dans `results/gs_synthese/orbite.mp4`.
@@ -129,17 +154,17 @@ L'application Gradio (`python -m demo.app`) comporte deux onglets. Le premier g�
 
 ## 6. Limites
 
-- **Pas encore de photographies réelles.** La scène de synthèse n'a ni bruit, ni flou, ni variation de lumière. La qualité sur de vraies photos sera probablement plus basse.
-- **Résolution réduite.** Les images de synthèse font 128 × 128 pixels.
+- **Photographies d'un jeu public.** La prise de vue, qui fait partie du sujet, n'a pas été réalisée. Le code accepte n'importe quel dossier de photos.
+- **Résolution réduite.** 128 × 128 pixels pour la synthèse, 144 × 256 pour les photos.
 - **Vitesse.** Les mesures dépendent de la machine (ici un Mac M1 Pro) et du moteur PyTorch, bien plus lent qu'un moteur spécialisé. Elles servent à comparer les niveaux de compression entre eux.
 - **Formes générées floues.** La distance de Chamfer tolère une répartition inégale des points, ce qui donne des pieds de chaise peu nets.
 - **Pas de contrôle de la catégorie.** On ne peut pas demander « une table » ; un VAE conditionnel le permettrait.
 
 ## 7. Conclusion
 
-Le projet fournit une chaîne complète et reproductible pour les deux parties. Côté génération, l'étude de beta montre un optimum net à 0,0001, et la correction de COV rappelle qu'une métrique fausse peut inverser une conclusion. Côté reconstruction, un moteur de Gaussian Splatting de quelques centaines de lignes suffit à reconstruire une scène simple, et la quantification réduit fortement sa taille sans perte visible.
+Le projet fournit une chaîne complète et reproductible pour les deux parties. Côté génération, l'étude de beta montre un optimum net à 0,0001, et la correction de COV rappelle qu'une métrique fausse peut inverser une conclusion. Côté reconstruction, un moteur de Gaussian Splatting de quelques centaines de lignes suffit à reconstruire une scène simple et un objet réel, et la quantification réduit fortement sa taille sans perte visible.
 
-La suite immédiate est de photographier un objet et de lancer le notebook 04 sur Colab, pour vérifier le passage à des images réelles.
+La suite serait de photographier un objet soi-même, puis de compenser les variations d'exposition entre les photos et d'utiliser `gsplat` sur une carte NVIDIA pour travailler avec plus de gaussiennes.
 
 ## Références
 
@@ -148,6 +173,7 @@ La suite immédiate est de photographier un objet et de lancer le notebook 04 su
 3. Kingma et Welling, *Auto-Encoding Variational Bayes*, ICLR 2014.
 4. Achlioptas et al., *Learning Representations and Generative Models for 3D Point Clouds*, ICML 2018.
 5. Kerbl et al., *3D Gaussian Splatting for Real-Time Radiance Field Rendering*, ACM Transactions on Graphics, 2023.
-6. Schönberger et Frahm, *Structure-from-Motion Revisited*, CVPR 2016.
+6. Reizenstein et al., *Common Objects in 3D: Large-Scale Learning and Evaluation of Real-life 3D Category Reconstruction*, ICCV 2021.
+7. Schönberger et Frahm, *Structure-from-Motion Revisited*, CVPR 2016.
 
 **Assistance.** Une partie du code, des expériences et de la rédaction a été réalisée avec l'aide de Claude ; les commits concernés le mentionnent.

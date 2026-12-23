@@ -7,8 +7,9 @@ Projet 6 d'IA générative visuelle, en deux parties :
 
 ![Reconstruction et compression](results/gs_synthese/comparaison.png)
 
-> **État.** La reconstruction est validée sur une scène de synthèse. Les photographies réelles restent à prendre
-> (consignes dans [data/README_data.md](data/README_data.md)), puis à traiter avec le notebook 04 sur Colab.
+![Photos réelles](results/gs_co3d/apercu.png)
+
+> **Photographies.** Elles viennent du jeu public CO3Dv2 (Reizenstein et al., ICCV 2021) et n'ont pas été prises pour ce projet.
 
 ## Résultats principaux
 
@@ -30,6 +31,17 @@ Projet 6 d'IA générative visuelle, en deux parties :
 | 908 (25 %) | 50 Ko | 15 Ko | 25,8 dB | 0,884 | 37 |
 | 363 (10 %) | 20 Ko | 6 Ko | 22,3 dB | 0,765 | 66 |
 
+**Reconstruction** (80 photos réelles de CO3Dv2, vues de test) :
+
+| Gaussiennes | Taille en 32 bits | Taille quantifiée | PSNR (quantifié) | SSIM (quantifié) | Images par seconde |
+|---|---|---|---|---|---|
+| 9950 (100 %) | 544 Ko | 165 Ko | 16,8 dB | 0,686 | 8 |
+| 4966 (50 %) | 272 Ko | 83 Ko | 15,7 dB | 0,615 | 13 |
+| 2480 (25 %) | 136 Ko | 41 Ko | 14,8 dB | 0,527 | 18 |
+| 986 (10 %) | 54 Ko | 16 Ko | 13,3 dB | 0,458 | 31 |
+
+L'objet est net ; le PSNR est bas à cause du décor et de l'exposition variable (détails dans le rapport).
+
 Les fichiers `results/vae_beta_comparison.*` viennent des premiers essais, avec l'ancienne formule de COV :
 utiliser `results/vae_runs.json`.
 
@@ -50,8 +62,9 @@ pip install -r requirements.txt
 | Préparer ModelNet10 | `python data/prepare_modelnet.py` |
 | Entraîner et évaluer les VAE | `python -m src.train_vae` |
 | Reconstruire la scène de synthèse | `python -m src.reconstruct` |
-| Photos → caméras (COLMAP) | `python -m src.colmap --photos data/raw/photos` |
-| Reconstruire les photos (GPU NVIDIA) | `python -m src.reconstruct --scene data/processed/scene/scene.npz --backend gsplat --out results/gs_photos` |
+| Télécharger 80 photos de CO3Dv2 | `python data/download_co3d.py` |
+| Photos → caméras (COLMAP) | `python -m src.colmap --photos data/raw/photos --max-side 256` |
+| Reconstruire les photos | `python -m src.reconstruct --scene data/processed/scene/scene.npz --iterations 5000 --max-gaussians 10000 --clean-floaters --out results/gs_co3d` |
 | Démo | `python -m demo.app` |
 | Tests | `python -m pytest tests` |
 
@@ -68,6 +81,7 @@ La scène compressée est fournie, donc la visite 3D fonctionne tout de suite.
 | `04_gaussian_splatting` | Caméras, reconstruction, compression, vidéo |
 | `05_evaluation` | Tableaux et figures des deux parties |
 | `06_demo` | Application interactive |
+| `07_photos_reelles_co3d` | Reconstruction de vraies photos (CO3Dv2) |
 
 ## Organisation
 

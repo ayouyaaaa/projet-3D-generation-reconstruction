@@ -3,6 +3,7 @@
 | Élément | Licence ou condition |
 |---|---|
 | ModelNet10 | Pas de licence explicite sur la page officielle ; usage universitaire, sans redistribution |
+| CO3Dv2 (photos) | Dépôt officiel sous CC BY-NC 4.0 : usage non commercial, source citée |
 | PyTorch | BSD-3-Clause |
 | COLMAP / pycolmap | BSD-3-Clause |
 | gsplat | Apache-2.0 |
